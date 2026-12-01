@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Semantic book search</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  .flow { color: #666; font-size: .85rem; margin-top: 0; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; margin: 1.2rem 0 .4rem; }
+  input[type=search] { flex: 1 1 260px; padding: .55rem .7rem; font-size: 1rem; }
+  input#topic { flex: 0 1 150px; padding: .55rem .7rem; font-size: 1rem; }
+  select, button { padding: .5rem .7rem; font-size: 1rem; }
+  .examples { font-size: .85rem; color: #555; }
+  .examples a { margin-right: .7rem; }
+  .hit { border: 1px solid #ddd; border-radius: 6px; padding: .7rem .9rem; margin: .6rem 0; }
+  .hit h2 { font-size: 1rem; margin: 0 0 .3rem; }
+  .meta { color: #666; font-size: .8rem; }
+  .meta code { font-size: .8rem; }
+  .bar { height: 4px; background: #3b82f6; border-radius: 2px; margin-top: .4rem; }
+  .error { color: #b91c1c; }
+  details { margin-top: 1.5rem; font-size: .85rem; }
+  pre { background: #f5f5f5; padding: .7rem; overflow: auto; max-height: 300px; }
+</style>
+</head>
+<body>
+<h1>Semantic book search</h1>
+<p class="flow">Browser → <code>GET /api/search</code> (FastAPI) → MCP <code>tools/call semantic_search</code> → PostgreSQL + pgvector.
+  Same books as the Book Catalog MCP server; each result links to its resource <code>books://{id}</code>.</p>
+
+<form id="form">
+  <input type="search" id="q" placeholder="describe what you want to read about" required autofocus>
+  <input id="topic" placeholder="topic (optional)" title="Only books with this topic, e.g. databases">
+  <select id="k" title="Number of results">
+    <option>3</option><option>5</option><option>10</option>
+  </select>
+  <button>Search</button>
+</form>
+<p class="examples">Try:
+  <a href="#" data-q="how do I query a knowledge graph?">query a knowledge graph</a>
+  <a href="#" data-q="an app that keeps working without internet">works offline</a>
+  <a href="#" data-q="getting reliable answers out of a chatbot">reliable chatbots</a>
+  <a href="#" data-q="something to read on a summer holiday">holiday reading</a>
+</p>
+
+<div id="results"></div>
+
+<details>
+  <summary>Last REST request and JSON response</summary>
+  <pre id="raw">(none yet)</pre>
+</details>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+for (const a of document.querySelectorAll("[data-q]")) {
+  a.addEventListener("click", (e) => { e.preventDefault(); $("q").value = a.dataset.q; $("form").requestSubmit(); });
+}
+
+$("form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const params = new URLSearchParams({ q: $("q").value, k: $("k").value });
+  if ($("topic").value.trim()) params.set("topic", $("topic").value.trim());
+  const url = `/api/search?${params}`;
+  $("results").textContent = "Searching…";
+
+  try {
+    const response = await fetch(url);
+    const body = await response.json();
+    $("raw").textContent = `GET ${url}\n→ HTTP ${response.status}\n\n${JSON.stringify(body, null, 2)}`;
+    if (!response.ok) throw new Error(body.detail ? JSON.stringify(body.detail) : response.statusText);
+    render(body.results);
+  } catch (err) {
+    $("results").innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "error";
+    p.textContent = `Error: ${err.message}`;
+    $("results").append(p);
+  }
+});
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;  // textContent: stored text can never inject markup
+  return node;
+}
+
+function render(books) {
+  $("results").innerHTML = "";
+  if (!books.length) { $("results").textContent = "No results."; return; }
+  for (const book of books) {
+    const div = el("div", "hit");
+    const meta = el("div", "meta", `${book.author} · ${book.year} · ${book.topics.join(", ")} · similarity ${book.similarity.toFixed(3)} · `);
+    meta.append(el("code", "", book.uri));
+    const bar = el("div", "bar");
+    bar.style.width = `${Math.max(0, book.similarity) * 100}%`;
+    div.append(el("h2", "", book.title), meta, el("p", "", book.description), bar);
+    $("results").append(div);
+  }
+}
+</script>
+</body>
+</html>

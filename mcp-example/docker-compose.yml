@@ -1,0 +1,46 @@
+# Book Catalog over HTTP (+ web client), the MCP Inspector, and an optional public HTTPS tunnel.
+#
+#   cp .env.example .env            # set MCP_AUTH / MCP_API_KEYS first!
+#   docker compose up --build
+#     Web client:     http://localhost:8000/          (paste your API key)
+#     MCP endpoint:   http://localhost:8000/mcp
+#     Inspector UI:   http://localhost:6274           (link + token: docker compose logs inspector)
+#                     connect it to http://book-catalog:8000/mcp  (service name, not localhost)
+#
+#   MCP_ALLOWED_HOSTS='*' docker compose --profile public up --build   # + Cloudflare quick tunnel
+#     public URL:     docker compose logs tunnel | grep trycloudflare.com
+services:
+  book-catalog:
+    build: .
+    image: book-catalog-mcp:latest
+    command: ["--transport", "http"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      MCP_HOST: 0.0.0.0
+      # Host names other containers use to reach this one (DNS-rebinding allow-list).
+      # "*" is needed for the random *.trycloudflare.com name of a quick tunnel;
+      # replace it with your fixed public host (or set MCP_PUBLIC_URL) in real deployments.
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-book-catalog}
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  inspector:
+    image: ghcr.io/modelcontextprotocol/inspector:latest
+    ports:
+      - "127.0.0.1:6274:6274"   # Inspector v2 serves UI + API on one port
+    volumes:
+      - inspector-data:/home/node/.mcp-inspector
+    depends_on:
+      - book-catalog
+
+  tunnel:                       # optional: public HTTPS URL for ChatGPT / remote clients
+    profiles: ["public"]
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--url", "http://book-catalog:8000"]
+    depends_on:
+      - book-catalog
+
+volumes:
+  inspector-data:

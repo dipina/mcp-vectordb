@@ -1,0 +1,6 @@
+# Optional: the local embedding model (EMBEDDER=sentence-transformers): no API key, and
+# nothing leaves your machine, but it pulls in PyTorch (a large install).
+# Install the smaller CPU-only PyTorch first:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r requirements-local-model.txt
+sentence-transformers>=3.0

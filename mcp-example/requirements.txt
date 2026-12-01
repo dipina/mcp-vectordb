@@ -1,0 +1,5 @@
+# Official MCP Python SDK (v2 line; brings starlette + uvicorn for HTTP)
+mcp>=2.3,<3          # latest SDK line (2.3.0, November 2026)
+fastapi>=0.115       # REST API + Swagger UI at /api (catalog_rest.py)
+# Only needed for MCP_AUTH=oauth (JWT validation against your identity provider)
+pyjwt[crypto]>=2.9

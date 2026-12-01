@@ -1,0 +1,46 @@
+# The whole thing in Docker, from the repository root.
+#
+#   cp .env.example .env                # set OPENAI_API_KEY: used for embeddings AND by the agent's LLM
+#   docker compose up -d --build
+#   docker compose ps                   # wait until everything is running / healthy
+#
+#   URL                              What
+#   http://localhost:8000/           Book Catalog web client (MCP over fetch, with a wire log)
+#   http://localhost:8000/mcp        Book Catalog MCP endpoint
+#   http://localhost:8001/mcp        pgvector semantic-search MCP endpoint
+#   http://localhost:8002/           Semantic book search page; its REST API is an MCP client of :8001
+#   http://localhost:6274            MCP Inspector  (open the link from: docker compose logs inspector)
+#                                    connect it to http://book-catalog:8000/mcp or http://pgvector-search:8001/mcp
+#   http://localhost:8080            Adminer (System: PostgreSQL, Server: db, user/password/db: rag)
+#   localhost:5432                   PostgreSQL + pgvector (rag / rag / rag)
+#
+#   docker compose run --rm cli search.py "an app that works offline"     # semantic search CLI
+#   docker compose run --rm agent agent_langchain.py "Books about RDF?"   # LLM agent (same key)
+#   docker compose down                 # stop   (add -v to also delete the database volume)
+#
+# Each sub-folder keeps its own compose file and can still be started on its own.
+# `include` merges them into one project and one network, so containers reach each
+# other by service name (book-catalog, pgvector-search, db).
+include:
+  - mcp-example/docker-compose.yml       # book-catalog, inspector, tunnel (profile "public")
+  - pgvector-example/docker-compose.yml  # db, adminer, ingest, pgvector-search, rest-api, cli (profile "cli")
+
+services:
+  agent:                                 # LangChain/LangGraph + OpenAI model, on demand only
+    profiles: ["agent"]
+    build: mcp-example/langchain-agent
+    image: book-catalog-agent:latest
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5.4-mini}
+      MCP_URL: http://book-catalog:8000/mcp
+      MCP_API_KEY: ${MCP_API_KEY:-}      # only if mcp-example/.env sets MCP_AUTH=apikey
+      SEARCH_MCP_URL: http://pgvector-search:8001/mcp
+      EXTRA_CA_CERTS_DIR: /certs           # extra root certificates, see certs/README.md
+    volumes:
+      - ./certs:/certs:ro
+    stdin_open: true                     # agent_langgraph.py is an interactive chat
+    tty: true
+    depends_on:
+      - book-catalog
+      - pgvector-search

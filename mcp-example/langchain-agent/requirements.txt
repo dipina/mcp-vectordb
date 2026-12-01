@@ -1,0 +1,6 @@
+# Same MCP SDK as the servers: mcp_langchain.py bridges MCP and LangChain itself,
+# so the agent shares the repository's single virtualenv (see ../../requirements.txt).
+mcp>=2.3,<3
+langchain>=1.5,<2
+langgraph>=1.2,<2
+langchain-openai>=1.8,<2

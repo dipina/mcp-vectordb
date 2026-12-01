@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "book-catalog": {
+      "command": "python",
+      "args": [
+        "/ABSOLUTE/PATH/TO/mcp-example/server.py"
+      ]
+    },
+    "book-catalog-docker": {
+      "command": "docker",
+      "args": [
+        "run",
+        "-i",
+        "--rm",
+        "book-catalog-mcp:latest"
+      ]
+    },
+    "book-catalog-http-with-key": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://localhost:8000/mcp",
+        "--header",
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": {
+        "AUTH_HEADER": "Bearer paste-your-key-here"
+      }
+    }
+  }
+}

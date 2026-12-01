@@ -1,0 +1,9 @@
+# secrets: keep API keys out of git (commit only the *.env.example files)
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+# network-specific root certificates (see certs/README.md)
+certs/*.crt
+certs/*.cer
+certs/*.pem

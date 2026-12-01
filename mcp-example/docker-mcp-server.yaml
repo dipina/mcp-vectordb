@@ -1,0 +1,8 @@
+# Server definition for the Docker MCP Toolkit / Gateway.
+# Build the image first:  docker build -t book-catalog-mcp:latest .
+# Then:  docker mcp profile server add <profile-id> --server file://./docker-mcp-server.yaml
+name: book-catalog
+title: Book Catalog
+type: server
+image: book-catalog-mcp:latest
+description: Search, read and extend a small book catalog (MCP teaching example).

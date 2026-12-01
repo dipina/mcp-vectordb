@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book Catalog · MCP web client</title>
+<style>
+  :root { --teal:#1b6a86; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f8fafc; --err:#b42318; --ok:#067647; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--teal); color:#fff; padding:14px 24px; }
+  header h1 { margin:0; font-size:20px; font-weight:600; }
+  header p { margin:2px 0 0; opacity:.85; font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(320px, 420px) 1fr; gap:20px; padding:20px 24px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 3px; }
+  input, select, textarea { width:100%; padding:7px 9px; border:1px solid #cbd5e1; border-radius:6px; font:inherit; }
+  button { background:var(--teal); color:#fff; border:0; border-radius:6px; padding:7px 14px; font:inherit; cursor:pointer; margin-top:10px; }
+  button.secondary { background:#fff; color:var(--teal); border:1px solid var(--teal); }
+  button:disabled { opacity:.5; cursor:default; }
+  .status { font-size:13px; margin-top:8px; }
+  .status.ok { color:var(--ok); } .status.err { color:var(--err); white-space:pre-wrap; }
+  .item { border-top:1px solid var(--line); padding:10px 0; }
+  .item:first-of-type { border-top:0; }
+  .item b { font-family: ui-monospace, monospace; }
+  .item small { color:var(--muted); display:block; }
+  pre { background:#0f172a; color:#e2e8f0; padding:12px; border-radius:8px; overflow:auto; font-size:12px; max-height:420px; margin:0; }
+  #logItems { max-height:640px; overflow:auto; }
+  #log pre { max-height:220px; margin-bottom:8px; }
+  .tag { font-size:11px; padding:1px 6px; border-radius:10px; background:#e0f2fe; color:#075985; margin-left:6px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Book Catalog · MCP web client</h1>
+  <p>Talks MCP (JSON-RPC over Streamable HTTP) straight from the browser with <code>fetch</code>, without an SDK.</p>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>1 · Connection</h2>
+      <label for="url">MCP endpoint</label>
+      <input id="url">
+      <label for="authType">Authentication</label>
+      <select id="authType">
+        <option value="none">None</option>
+        <option value="bearer">Bearer token (API key or OAuth access token)</option>
+      </select>
+      <div id="tokenBox" hidden>
+        <label for="token">Token (kept only in this page's memory)</label>
+        <input id="token" type="password" autocomplete="off">
+      </div>
+      <button id="connect">Connect</button>
+      <button id="disconnect" class="secondary" disabled>Disconnect</button>
+      <div id="status" class="status"></div>
+    </section>
+    <section>
+      <h2>2 · Tools</h2>
+      <div id="tools"><small>Connect to list the tools.</small></div>
+    </section>
+    <section>
+      <h2>3 · Resources &amp; prompts</h2>
+      <div id="resources"><small>Connect to list resources and prompts.</small></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Result</h2>
+      <pre id="result">—</pre>
+    </section>
+    <section id="log">
+      <h2>Wire log <small style="font-weight:400;color:var(--muted)">(every JSON-RPC message)</small></h2>
+      <div id="logItems"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- MCP client
+// The 2025-11-25 handshake: initialize -> (session id header) -> notifications/initialized.
+const PROTOCOL = "2025-11-25";
+const $ = (id) => document.getElementById(id);
+let sessionId = null, nextId = 1, connected = false;
+
+$("url").value = new URLSearchParams(location.search).get("server") || `${location.origin}/mcp`;
+$("authType").onchange = () => { $("tokenBox").hidden = $("authType").value === "none"; };
+
+function headers() {
+  const h = { "Content-Type": "application/json", "Accept": "application/json, text/event-stream" };
+  if ($("authType").value === "bearer" && $("token").value) h["Authorization"] = `Bearer ${$("token").value.trim()}`;
+  if (sessionId) h["Mcp-Session-Id"] = sessionId;
+  if (connected) h["MCP-Protocol-Version"] = PROTOCOL;
+  return h;
+}
+
+function log(direction, payload) {
+  const pre = document.createElement("pre");
+  pre.textContent = `${direction}  ${JSON.stringify(payload, null, 2)}`;
+  $("logItems").prepend(pre);
+}
+
+// A response is either plain JSON or an SSE stream whose "data:" lines carry JSON-RPC messages.
+async function readMessages(resp) {
+  const type = resp.headers.get("content-type") || "";
+  const text = await resp.text();
+  if (!text) return [];
+  if (type.includes("text/event-stream")) {
+    return text.split(/\r?\n\r?\n/).flatMap((evt) => {
+      const data = evt.split(/\r?\n/).filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("\n");
+      return data ? [JSON.parse(data)] : [];
+    });
+  }
+  return [JSON.parse(text)];
+}
+
+async function send(method, params, { notify = false } = {}) {
+  const msg = { jsonrpc: "2.0", method, ...(params ? { params } : {}), ...(notify ? {} : { id: nextId++ }) };
+  log("→", msg);
+  let resp;
+  try {
+    resp = await fetch($("url").value, { method: "POST", headers: headers(), body: JSON.stringify(msg) });
+  } catch (e) {
+    // fetch() only throws like this for network errors, and CORS rejections look identical.
+    throw new Error(`Network/CORS error: ${e.message}.\nIf this page is on a different origin than the server, ` +
+      `add "${location.origin}" to MCP_CORS_ORIGINS on the server.`);
+  }
+  const sid = resp.headers.get("mcp-session-id");
+  if (sid) sessionId = sid;
+  if (resp.status === 401) {
+    const how = resp.headers.get("www-authenticate") || "";
+    throw new Error(`401 Unauthorized: the server needs a token.${how ? "\nWWW-Authenticate: " + how : ""}`);
+  }
+  if (resp.status === 403 || resp.status === 421) {
+    throw new Error(`${resp.status}: host/origin rejected by DNS-rebinding protection.\n` +
+      `Add this site's origin to MCP_CORS_ORIGINS (or the host to MCP_ALLOWED_HOSTS).\n${await resp.text()}`);
+  }
+  if (!resp.ok && resp.status !== 202) throw new Error(`HTTP ${resp.status}: ${await resp.text()}`);
+  if (notify) return null;
+  const messages = await readMessages(resp);
+  messages.forEach((m) => log("←", m));
+  const reply = messages.find((m) => m.id === msg.id);
+  if (!reply) throw new Error("No response received");
+  if (reply.error) throw new Error(`${reply.error.code}: ${reply.error.message}`);
+  return reply.result;
+}
+
+// ---------------------------------------------------------------- UI
+function setStatus(text, ok) { $("status").textContent = text; $("status").className = `status ${ok ? "ok" : "err"}`; }
+function show(obj) { $("result").textContent = typeof obj === "string" ? obj : JSON.stringify(obj, null, 2); }
+function el(tag, attrs = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), attrs);
+  children.forEach((c) => node.append(c));
+  return node;
+}
+
+function fieldFor(name, schema, required) {
+  const id = `f-${Math.random().toString(36).slice(2)}`;
+  const type = Array.isArray(schema.type) ? schema.type.find((t) => t !== "null") : schema.type || (schema.anyOf || [])
+    .map((s) => s.type).find((t) => t && t !== "null");
+  const input = schema.enum
+    ? el("select", { id }, ...schema.enum.map((v) => el("option", { value: v, textContent: v })))
+    : el("input", { id, placeholder: type === "array" ? "comma,separated,values" : (schema.default ?? "") });
+  input.dataset.name = name; input.dataset.type = type || "string";
+  return [el("label", { htmlFor: id, textContent: `${name}${required ? " *" : ""} (${type || "string"})` }), input];
+}
+
+function collect(form) {
+  const args = {};
+  form.querySelectorAll("[data-name]").forEach((input) => {
+    const v = input.value.trim();
+    if (v === "") return;
+    const t = input.dataset.type;
+    args[input.dataset.name] = t === "integer" || t === "number" ? Number(v)
+      : t === "array" ? v.split(",").map((s) => s.trim()).filter(Boolean)
+      : t === "boolean" ? v === "true" : v;
+  });
+  return args;
+}
+
+async function loadTools() {
+  const { tools } = await send("tools/list", {});
+  $("tools").replaceChildren(...tools.map((tool) => {
+    const props = tool.inputSchema?.properties || {}, req = tool.inputSchema?.required || [];
+    const form = el("form", {}, ...Object.entries(props).flatMap(([n, s]) => fieldFor(n, s, req.includes(n))),
+      el("button", { type: "submit", textContent: `Call ${tool.name}` }));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { show(await send("tools/call", { name: tool.name, arguments: collect(form) })); }
+      catch (err) { show(String(err.message)); }
+    };
+    const ro = tool.annotations?.readOnlyHint ? el("span", { className: "tag", textContent: "read-only" }) : "";
+    return el("div", { className: "item" }, el("b", { textContent: tool.name }), ro,
+      el("small", { textContent: (tool.description || "").split("\n")[0] }), form);
+  }));
+}
+
+async function loadResourcesAndPrompts() {
+  const [{ resources }, { resourceTemplates }, { prompts }] = await Promise.all([
+    send("resources/list", {}), send("resources/templates/list", {}), send("prompts/list", {})]);
+  const items = [];
+  resources.forEach((r) => {
+    const b = el("button", { className: "secondary", textContent: `Read ${r.uri}` });
+    b.onclick = async () => { try { show(await send("resources/read", { uri: r.uri })); } catch (e) { show(e.message); } };
+    items.push(el("div", { className: "item" }, el("b", { textContent: r.uri }), el("small", { textContent: r.name }), b));
+  });
+  resourceTemplates.forEach((t) => {
+    const input = el("input", { value: t.uriTemplate.replace(/\{[^}]+\}/, "b1") });
+    const b = el("button", { className: "secondary", textContent: "Read" });
+    b.onclick = async () => { try { show(await send("resources/read", { uri: input.value })); } catch (e) { show(e.message); } };
+    items.push(el("div", { className: "item" }, el("b", { textContent: t.uriTemplate }),
+      el("small", { textContent: "resource template" }), input, b));
+  });
+  prompts.forEach((p) => {
+    const form = el("form", {}, ...(p.arguments || []).flatMap((a) => fieldFor(a.name, { type: "string" }, a.required)),
+      el("button", { type: "submit", className: "secondary", textContent: `Get prompt ${p.name}` }));
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      try { show(await send("prompts/get", { name: p.name, arguments: collect(form) })); } catch (err) { show(err.message); }
+    };
+    items.push(el("div", { className: "item" }, el("b", { textContent: p.name }),
+      el("small", { textContent: p.description || "prompt" }), form));
+  });
+  $("resources").replaceChildren(...items);
+}
+
+$("connect").onclick = async () => {
+  sessionId = null; connected = false; $("logItems").replaceChildren();
+  try {
+    const init = await send("initialize", { protocolVersion: PROTOCOL, capabilities: {},
+      clientInfo: { name: "book-catalog-web-client", version: "1.0.0" } });
+    connected = true;
+    await send("notifications/initialized", null, { notify: true });
+    setStatus(`Connected to ${init.serverInfo.name} v${init.serverInfo.version} (protocol ${init.protocolVersion})`, true);
+    $("disconnect").disabled = false;
+    await loadTools(); await loadResourcesAndPrompts();
+  } catch (e) { setStatus(e.message, false); }
+};
+
+$("disconnect").onclick = async () => {
+  if (sessionId) { try { await fetch($("url").value, { method: "DELETE", headers: headers() }); } catch (_) {} }
+  sessionId = null; connected = false; $("disconnect").disabled = true;
+  setStatus("Disconnected", true);
+};
+</script>
+</body>
+</html>

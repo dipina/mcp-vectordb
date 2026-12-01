@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "book-catalog": {
+      "command": "python",
+      "args": ["server.py"]
+    },
+    "book-catalog-http": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": { "Authorization": "Bearer ${MCP_API_KEY}" }
+    }
+  }
+}

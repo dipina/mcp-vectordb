@@ -1,0 +1,18 @@
+# ONE virtualenv for the whole repository: both MCP servers, the pgvector scripts,
+# the REST API and the LangChain/LangGraph agent all use the same MCP SDK (2.3).
+# Embeddings and the agent's LLM use the OpenAI API (key in .env), so no PyTorch is needed.
+#
+#   python -m venv .venv
+#   source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
+#   pip install -r requirements.txt
+#   cp .env.example .env                 # then set OPENAI_API_KEY
+#
+# Optional local embedding model instead of OpenAI (EMBEDDER=sentence-transformers):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   pip install -r pgvector-example/requirements-local-model.txt
+#
+# Each folder keeps its own list (used by its Dockerfile); this file just combines them.
+-r mcp-example/requirements-dev.txt
+-r pgvector-example/requirements-dev.txt
+-r mcp-example/langchain-agent/requirements.txt
+pytest>=8

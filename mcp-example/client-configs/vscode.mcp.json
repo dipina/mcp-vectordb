@@ -1,0 +1,17 @@
+{
+  "inputs": [
+    { "type": "promptString", "id": "book-catalog-key", "description": "Book Catalog API key", "password": true }
+  ],
+  "servers": {
+    "book-catalog": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${workspaceFolder}/server.py"]
+    },
+    "book-catalog-http": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": { "Authorization": "Bearer ${input:book-catalog-key}" }
+    }
+  }
+}

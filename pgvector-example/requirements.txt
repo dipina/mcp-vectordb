@@ -1,0 +1,6 @@
+psycopg[binary]>=3.2         # PostgreSQL driver
+pgvector>=0.4                # adapts NumPy arrays <-> the vector type
+numpy>=1.26
+openai>=1.40                 # default embedder: OpenAI embeddings API (EMBEDDER=openai)
+mcp>=2.3,<3                  # MCP SDK: mcp_search_server.py (server) and rest_api.py (client)
+fastapi>=0.115               # search_rest.py (REST at /api) and rest_api.py (uvicorn comes with mcp)

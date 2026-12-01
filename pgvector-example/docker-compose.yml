@@ -1,0 +1,116 @@
+# pgvector example in Docker.
+#
+# The OpenAI key (embeddings) comes from the shell or from .env: run from the repository
+# root to use the shared root .env, or from here with `--env-file ../.env`.
+#
+# A) Everything in Docker (no local Python needed):
+#      docker compose up -d --build          # db + adminer + ingest job + MCP search server
+#      docker compose run --rm cli search.py "how do I query a knowledge graph?"
+#        Postgres:          localhost:5432  (user rag / password rag / database rag)
+#        Adminer:           http://localhost:8080  (System: PostgreSQL, Server: db)
+#        MCP search server: http://localhost:8001/mcp
+#        Search page + REST API (an MCP client): http://localhost:8002/  (API docs: /docs)
+#
+#    Local embedding model instead of OpenAI (no key; ~1 GB image with PyTorch):
+#      EMBEDDER=sentence-transformers docker compose up -d --build
+#
+#    Offline / small image (no PyTorch, lexical embedder):
+#      EMBEDDER=hashing docker compose up -d --build
+#
+# B) Only the database; run the Python scripts on your machine ("hybrid" mode):
+#      docker compose up -d db adminer
+x-app-image: &app-image                         # same Dockerfile for ingest, pgvector-search, rest-api, cli
+  build:
+    context: .
+    args:
+      EMBEDDER: ${EMBEDDER:-openai}
+  # No shared `image:` name: Compose builds services in parallel, and several builds
+  # exporting ONE tag at the same time fail ("image … already exists"). Each service gets
+  # its own default name (<project>-<service>); BuildKit shares the identical layers.
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.2-pg18          # official Postgres image + pgvector preinstalled
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rag}
+      POSTGRES_DB: ${POSTGRES_DB:-rag}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"  # set POSTGRES_PORT=5433 if a local Postgres uses 5432
+    volumes:
+      - pgdata:/var/lib/postgresql               # PG 18 images keep data under this path
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro   # runs on first start only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  adminer:                                       # database browser UI
+    image: adminer:latest
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # ------------------------------------------------------------------ Python side
+  # The Python code, containerised. All three services share one image (see Dockerfile).
+  ingest:                                        # one-off job: embed the book catalog, then exit
+    <<: *app-image
+    command: ["ingest.py"]
+    environment: &app-env
+      DATABASE_URL: postgresql://${POSTGRES_USER:-rag}:${POSTGRES_PASSWORD:-rag}@db:5432/${POSTGRES_DB:-rag}
+      EMBEDDER: ${EMBEDDER:-openai}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}            # for EMBEDDER=openai (the default)
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+      # Read the books through the Book Catalog MCP server (resource catalog://books).
+      # When it isn't running (this file started on its own), the mounted books.json is used.
+      CATALOG_MCP_URL: http://book-catalog:8000/mcp
+      CATALOG_MCP_API_KEY: ${CATALOG_MCP_API_KEY:-}   # only if the catalog requires an API key
+      # Extra root certificates (../certs/*.crt), for networks that re-sign HTTPS: see certs/README.md
+      EXTRA_CA_CERTS_DIR: /certs
+    volumes: &app-files
+      - ../mcp-example/books.json:/app/books.json:ro
+      - ../certs:/certs:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+  pgvector-search:                               # the search as an MCP server over HTTP
+    <<: *app-image
+    command: ["mcp_search_server.py", "--transport", "http", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      <<: *app-env
+      MCP_ALLOWED_HOSTS: pgvector-search         # lets other containers (Inspector) use the service name
+    volumes: *app-files
+    ports:
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      ingest:
+        condition: service_completed_successfully
+
+  rest-api:                                      # search page + REST endpoint, talks MCP to pgvector-search
+    <<: *app-image
+    command: ["rest_api.py"]
+    environment:
+      MCP_SERVER_URL: http://pgvector-search:8001/mcp
+      API_HOST: 0.0.0.0
+    ports:
+      - "127.0.0.1:8002:8002"
+    depends_on:
+      - pgvector-search
+
+  cli:                                           # for `docker compose run --rm cli <script.py> …`
+    profiles: ["cli"]
+    <<: *app-image
+    environment: *app-env
+    volumes: *app-files
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

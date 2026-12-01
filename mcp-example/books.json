@@ -1,0 +1,208 @@
+[
+  {
+    "id": "b1",
+    "title": "Linked Data: Evolving the Web into a Global Data Space",
+    "author": "Tom Heath; Christian Bizer",
+    "year": 2011,
+    "topics": [
+      "linked data",
+      "semantic web",
+      "rdf"
+    ],
+    "description": "How to publish structured data on the Web so that datasets link to each other: URIs as names, RDF descriptions, links between sources, and the tools to consume this web of data."
+  },
+  {
+    "id": "b2",
+    "title": "Designing Data-Intensive Applications",
+    "author": "Martin Kleppmann",
+    "year": 2017,
+    "topics": [
+      "databases",
+      "distributed systems",
+      "streaming"
+    ],
+    "description": "The trade-offs behind storage engines, replication, partitioning, transactions and stream processing, explained so you can choose the right data system for reliability and scale."
+  },
+  {
+    "id": "b3",
+    "title": "Learning SPARQL",
+    "author": "Bob DuCharme",
+    "year": 2013,
+    "topics": [
+      "sparql",
+      "rdf",
+      "semantic web"
+    ],
+    "description": "A hands-on introduction to SPARQL, the query language for RDF graphs: patterns, filters, aggregates, federated queries and updating triple stores."
+  },
+  {
+    "id": "b4",
+    "title": "Graph Representation Learning",
+    "author": "William L. Hamilton",
+    "year": 2020,
+    "topics": [
+      "gnn",
+      "graphs",
+      "machine learning"
+    ],
+    "description": "Node embeddings, graph neural networks and message passing: how to learn vector representations of nodes and whole graphs for prediction tasks."
+  },
+  {
+    "id": "b5",
+    "title": "AI Agents and Applications",
+    "author": "Roberto Infante",
+    "year": 2026,
+    "topics": [
+      "llm",
+      "agents",
+      "rag",
+      "mcp"
+    ],
+    "description": "Building applications on large language models: prompting, retrieval-augmented generation, tool calling, agent loops with LangChain and LangGraph, and connecting tools through MCP."
+  },
+  {
+    "id": "b6",
+    "title": "Building Microservices",
+    "author": "Sam Newman",
+    "year": 2021,
+    "topics": [
+      "microservices",
+      "architecture",
+      "apis"
+    ],
+    "description": "Splitting a system into independently deployable services: boundaries, communication styles, deployment, testing, monitoring and how to migrate from a monolith."
+  },
+  {
+    "id": "b7",
+    "title": "Semantic Web for the Working Ontologist",
+    "author": "Dean Allemang; James Hendler; Fabien Gandon",
+    "year": 2020,
+    "topics": [
+      "semantic web",
+      "rdf",
+      "owl",
+      "ontologies"
+    ],
+    "description": "Practical data modelling with RDF, RDFS, OWL and SHACL: how to describe a domain as an ontology so that data from different sources can be merged and reasoned over."
+  },
+  {
+    "id": "b8",
+    "title": "Knowledge Graphs",
+    "author": "Aidan Hogan et al.",
+    "year": 2021,
+    "topics": [
+      "knowledge graphs",
+      "semantic web",
+      "graphs"
+    ],
+    "description": "A broad survey of knowledge graphs: data models, query languages, schemas, deductive reasoning, embeddings and how organisations build and refine large graphs."
+  },
+  {
+    "id": "b9",
+    "title": "Progressive Web Apps",
+    "author": "Jason Grigsby",
+    "year": 2018,
+    "topics": [
+      "pwa",
+      "web development",
+      "offline"
+    ],
+    "description": "Turning a website into an app that installs on a phone and keeps working without a connection, using service workers, caching strategies and a web app manifest."
+  },
+  {
+    "id": "b10",
+    "title": "RESTful Web APIs",
+    "author": "Leonard Richardson; Mike Amundsen; Sam Ruby",
+    "year": 2013,
+    "topics": [
+      "rest",
+      "apis",
+      "http",
+      "hypermedia"
+    ],
+    "description": "Designing web APIs that follow the architecture of the Web: resources, HTTP methods and status codes, media types and hypermedia links between representations."
+  },
+  {
+    "id": "b11",
+    "title": "Eloquent JavaScript",
+    "author": "Marijn Haverbeke",
+    "year": 2024,
+    "topics": [
+      "javascript",
+      "programming",
+      "web development"
+    ],
+    "description": "A programming course in JavaScript, from values and functions to asynchronous code, the browser DOM and Node.js, with exercises and small projects."
+  },
+  {
+    "id": "b12",
+    "title": "Node.js Design Patterns",
+    "author": "Mario Casciaro; Luciano Mammino",
+    "year": 2020,
+    "topics": [
+      "node.js",
+      "javascript",
+      "backend"
+    ],
+    "description": "Writing server-side JavaScript well: the event loop, callbacks and promises, streams, module patterns and how to scale Node.js applications."
+  },
+  {
+    "id": "b13",
+    "title": "AI Engineering",
+    "author": "Chip Huyen",
+    "year": 2025,
+    "topics": [
+      "llm",
+      "rag",
+      "evaluation",
+      "machine learning"
+    ],
+    "description": "Building products on top of foundation models: prompt engineering, retrieval, fine-tuning, evaluating open-ended outputs and running models in production."
+  },
+  {
+    "id": "b14",
+    "title": "Relevant Search",
+    "author": "Doug Turnbull; John Berryman",
+    "year": 2016,
+    "topics": [
+      "search",
+      "information retrieval",
+      "ranking"
+    ],
+    "description": "Making a search engine return what users actually want: text analysis, scoring and ranking, and tuning relevance in engines such as Elasticsearch and Solr."
+  },
+  {
+    "id": "b15",
+    "title": "PostgreSQL: Up and Running",
+    "author": "Regina Obe; Leo Hsu",
+    "year": 2017,
+    "topics": [
+      "postgresql",
+      "sql",
+      "databases"
+    ],
+    "description": "A practical tour of PostgreSQL: installation and administration, data types, indexes, extensions, query writing and performance tuning."
+  },
+  {
+    "id": "b16",
+    "title": "Salt, Fat, Acid, Heat",
+    "author": "Samin Nosrat",
+    "year": 2017,
+    "topics": [
+      "cooking",
+      "food"
+    ],
+    "description": "A cookbook built around four elements of good cooking, teaching how to season, balance and heat food instead of only following recipes."
+  },
+  {
+    "id": "b17",
+    "title": "The Rider",
+    "author": "Tim Krabbé",
+    "year": 1978,
+    "topics": [
+      "cycling",
+      "novel"
+    ],
+    "description": "A short novel narrated from inside a single amateur road race in the south of France, kilometre by kilometre, rival by rival."
+  }
+]
